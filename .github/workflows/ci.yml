@@ -17,6 +17,23 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Real Postgres + pgvector for the integration tests (ADR-0006).
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: teachdesk
+          POSTGRES_PASSWORD: teachdesk
+          POSTGRES_DB: teachdesk
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U teachdesk -d teachdesk"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEACHDESK_DATABASE_URL: postgresql+asyncpg://teachdesk:teachdesk@localhost:5432/teachdesk
     steps:
       - name: Check out code
         uses: actions/checkout@v5
@@ -32,8 +49,14 @@ jobs:
       - name: Lint and type-check
         run: make lint
 
+      - name: Apply database migrations
+        run: make migrate
+
       - name: Run tests
         run: make test
+
+      - name: Build app image
+        run: docker build --tag teachdesk:ci .
 
       - name: Build handbook (Word only)
         run: uv run --locked python scripts/build_docs.py --no-pdf

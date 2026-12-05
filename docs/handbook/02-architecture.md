@@ -7,16 +7,21 @@ describes the target architecture from
 
 ## Built so far
 
-**Status: In progress** (`feature/app-skeleton`).
+**Status: In progress** (`feature/app-skeleton`, `feature/db-info`).
 
 | Module | Contents |
 |---|---|
 | `app/main.py` | `create_app()`, an application factory that builds the FastAPI app. There is no module-level app object: the server runs `uvicorn --factory app.main:create_app`, and tests build a fresh app with their own settings. |
-| `app/config.py` | `Settings`, typed configuration read from `TEACHDESK_*` environment variables (pydantic-settings). Holds the environment, log level and both model names. |
+| `app/config.py` | `Settings`, typed configuration read from `TEACHDESK_*` environment variables (pydantic-settings). Holds the environment, log level, both model names and the database URL (a `SecretStr`, so the password never appears in logs). |
+| `app/db/engine.py` | `build_engine()` creates the async SQLAlchemy engine (asyncpg driver, ADR-0006). `database_is_ready()` runs `SELECT 1` with a timeout and returns true or false. It never raises, and it logs only the error type. |
+| `app/db/migrations/` | Alembic migrations. The URL comes from `Settings`, never from `alembic.ini`. Revision `0001` enables the `vector` extension; there are no domain tables yet. |
 
 | Route | Purpose |
 |---|---|
-| `GET /health` | Liveness check. Returns `{"status": "ok"}` when the process is serving requests. It does not yet check the database; that arrives with the data layer. |
+| `GET /health` | Liveness check. Returns `{"status": "ok"}` when the process is serving requests. It never touches the database. |
+| `GET /ready` | Readiness check (ADR-0006). Returns 200 `{"status": "ready"}` if the database answers within 2 seconds. Otherwise, or if no database is configured, it returns 503 `{"status": "not ready"}`. |
+
+The engine is created when the app starts (FastAPI `lifespan`) and disposed of when it stops. Migrations never run on start-up; they run only through `make migrate`.
 
 The model names in the *Model usage* table below are the `Settings` defaults
 and appear nowhere else in the code.

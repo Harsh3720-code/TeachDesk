@@ -11,6 +11,7 @@ def test_defaults_match_spec(monkeypatch: pytest.MonkeyPatch) -> None:
         "TEACHDESK_LOG_LEVEL",
         "TEACHDESK_ROUTER_MODEL",
         "TEACHDESK_DRAFTING_MODEL",
+        "TEACHDESK_DATABASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -20,6 +21,7 @@ def test_defaults_match_spec(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.log_level == "INFO"
     assert settings.router_model == "claude-haiku-4-5-20251001"
     assert settings.drafting_model == "claude-sonnet-5-5"
+    assert settings.database_url is None
 
 
 def test_env_vars_override_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -48,3 +50,14 @@ def test_invalid_log_level_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_database_url_is_read_and_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "postgresql+asyncpg://user:s3cret@db:5432/teachdesk"
+    monkeypatch.setenv("TEACHDESK_DATABASE_URL", url)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url is not None
+    assert settings.database_url.get_secret_value() == url
+    assert "s3cret" not in repr(settings)
