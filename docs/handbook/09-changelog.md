@@ -3,6 +3,54 @@
 One entry per completed step, newest first. Each entry records what changed,
 why, and the key point worth being able to explain.
 
+## 2026-12-05 — `feature/db-info`: Postgres + pgvector, docker compose and readiness
+
+**What changed**
+
+- Added ADR-0006, which chooses the asyncpg driver, docker compose for app and
+  database, real Postgres for database tests, separate liveness and readiness
+  endpoints, and explicit migrations.
+- New dependencies: SQLAlchemy 2.x (async), asyncpg and Alembic.
+- New setting `TEACHDESK_DATABASE_URL`, held as a `SecretStr` so the password
+  never appears in logs or reprs. It is unset by default, which means no database.
+- `app/db/engine.py`: `build_engine()` and `database_is_ready()`. The FastAPI
+  `lifespan` creates the engine on start-up and disposes of it on shutdown.
+- New `GET /ready`: 200 when the database answers `SELECT 1` within 2 seconds,
+  otherwise 503. `GET /health` still never touches the database.
+- Alembic set up under `app/db/migrations/`, with the URL read from settings.
+  Revision `0001` enables the `vector` extension. There are no domain tables yet.
+- `Dockerfile` (Python 3.12 slim, locked dependencies through uv, non-root user),
+  `.dockerignore` and `docker-compose.yml`. The compose file runs the services
+  `app` and `db` (`pgvector/pgvector:pg16`), with data in the volume
+  `teachdesk-db-data`.
+- New make targets: `up`, `down`, `migrate`.
+- Tests:
+  - the database URL setting;
+  - `/ready` with no database and with an unreachable database;
+  - `/health` staying up while the database is down;
+  - two `integration` tests (`/ready` against a real database, and pgvector
+    enabled by migrations). These skip with a printed reason when no URL is set.
+- CI now starts a Postgres + pgvector service container, runs `make migrate`
+  before `make test`, and builds the Docker image.
+- Developer guide: Docker prerequisite, the new variable, commands, and
+  instructions for running integration tests. Added "Separate test database"
+  to the open questions.
+
+**Why**
+
+Ingestion, retrieval, drafts and the audit log all need Postgres. Building the
+database plumbing on its own, before any domain table, keeps the next steps
+focused on features. It also proves the full path works: the image builds, the
+app connects, migrations run and pgvector is available, both locally and in CI.
+
+**Key point**
+
+"Liveness and readiness are different questions. `/health` asks whether the
+process is alive, and `/ready` asks whether it can serve requests. If they were
+one check, an orchestrator would restart a healthy app just because the database
+blipped. Database tests run against real Postgres with pgvector, never SQLite,
+because vector search and Postgres types can't be faked faithfully."
+
 ## 2026-10-01 — `feature/app-skeleton`: application skeleton and tooling
 
 **What changed**

@@ -5,8 +5,11 @@ description = "AI admin assistant for UK secondary school teachers: parent lette
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.142.2",
     "pydantic-settings>=2.15.0",
+    "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -35,3 +38,7 @@ explicit_package_bases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "-rs"
+markers = [
+    "integration: needs a real Postgres + pgvector; skipped when TEACHDESK_DATABASE_URL is not set (ADR-0006)",
+]

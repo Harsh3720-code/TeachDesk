@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,3 +21,6 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     router_model: str = "claude-haiku-4-5-20251001"
     drafting_model: str = "claude-sonnet-5-5"
+    # SQLAlchemy async URL (postgresql+asyncpg://...). SecretStr keeps the
+    # password out of logs and reprs. None means no database is configured.
+    database_url: SecretStr | None = None

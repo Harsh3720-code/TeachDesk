@@ -8,7 +8,7 @@
 | [uv](https://docs.astral.sh/uv/) | Python 3.12, dependencies, running commands (ADR-0002) | Everything |
 | GNU Make | Command shortcuts | Everything (on Windows, see *Windows setup*) |
 | LibreOffice (with Writer) and its Python UNO bridge | Exporting the handbook to PDF | `make docs` (PDF step only) |
-| Docker + docker compose | Running the app and database | Planned (Week 1) |
+| Docker + docker compose (Docker Desktop with WSL 2 on Windows) | Running the app and database (ADR-0006) | `make up`, integration tests |
 
 ## First-time setup
 
@@ -38,10 +38,16 @@ cp .env.example .env
 | `TEACHDESK_LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO` |
 | `TEACHDESK_ROUTER_MODEL` | Claude model id for routing and quick checks | `claude-haiku-4-5-20251001` |
 | `TEACHDESK_DRAFTING_MODEL` | Claude model id for drafting | `claude-sonnet-5-5` |
+| `TEACHDESK_DATABASE_URL` | SQLAlchemy async URL, `postgresql+asyncpg://user:password@host:port/db` | unset (no database) |
 
 An invalid value (e.g. `TEACHDESK_ENV=staging`) stops the app at startup with
 a validation error rather than running with a bad setting. Tests ignore
 `.env`, so local settings never change test results.
+
+**Two database URLs.** Tools on the host, such as `make run`, `make migrate` and
+`make test`, reach the compose database at `localhost:5432` (the value in
+`.env.example`). The `app` container reaches it by its service name, `db:5432`,
+which `docker-compose.yml` sets for it.
 
 ## Commands
 
@@ -52,9 +58,27 @@ a validation error rather than running with a bad setting. Tests ignore
 | `make test` | Runs the pytest suite | **In progress** |
 | `make format` | Reformats the code with `ruff format` | **In progress** |
 | `make run` | Starts the development server with auto-reload at `http://127.0.0.1:8000` (try `/health`) | **In progress** |
-| `make up` | Starts the app and database with docker compose | Planned |
+| `make up` | Builds the image and starts the app (`:8000`) and Postgres + pgvector (`:5432`) with docker compose | **In progress** |
+| `make down` | Stops the compose stack. The database volume `teachdesk-db-data` is kept | **In progress** |
+| `make migrate` | Applies Alembic migrations (`alembic upgrade head`) to `TEACHDESK_DATABASE_URL` | **In progress** |
 | `make eval` | Runs the evaluation suite | Planned |
 | `make ingest` | Loads synthetic school documents into the vector store | Planned |
+
+### Database and integration tests
+
+Tests that need a real Postgres carry the marker `integration` (ADR-0006).
+When `TEACHDESK_DATABASE_URL` is unset they are skipped, and the reason is
+printed in the summary. When it is set they must pass. To run everything locally:
+
+```bash
+make up                     # start app + database
+export TEACHDESK_DATABASE_URL=postgresql+asyncpg://teachdesk:teachdesk@localhost:5432/teachdesk
+make migrate                # apply migrations
+make test                   # unit + integration tests
+```
+
+`curl localhost:8000/ready` returns 200 while the database is up. After
+`docker compose stop db` it returns 503, but `/health` still returns 200.
 
 Tool settings (ruff, mypy, pytest) live in `pyproject.toml`. Every command
 runs through `uv run --locked`, so it uses exactly the versions in `uv.lock`.

@@ -28,15 +28,18 @@
 
 **Status: In progress.** The workflow `.github/workflows/ci.yml` (workflow
 `ci`, job `lint-and-test`) runs on every pull request into `main` and every
-push to `main`, on `ubuntu-24.04`:
+push to `main`, on `ubuntu-24.04`. The job starts a `pgvector/pgvector:pg16`
+service container and sets `TEACHDESK_DATABASE_URL` to it, so integration
+tests always run in CI:
 
 | Step | Command | Status |
 |---|---|---|
 | Install dependencies | `uv sync --locked`: fails if `uv.lock` is out of date; uv installs Python 3.12 from `.python-version` | **In progress** |
 | Lint and type checks | `make lint` (ruff check, ruff format check, mypy --strict) | **In progress** |
-| Unit tests | `make test` (pytest) | **In progress** |
+| Database migrations | `make migrate` against the service container | **In progress** |
+| Unit and integration tests | `make test` (pytest); integration tests use the real Postgres + pgvector | **In progress** |
+| App image build | `docker build`: a broken `Dockerfile` fails the pull request | **In progress** |
 | Handbook build | `scripts/build_docs.py --no-pdf`: Word only, because the runner has no LibreOffice | **In progress** |
-| Integration tests against a real Postgres + pgvector | — | Planned (with the data layer) |
 | Evaluation suite | — | Planned (Week 4) |
 
 CI calls the same `make` targets developers run locally, so the two cannot
