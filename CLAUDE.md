@@ -36,5 +36,16 @@ TeachDesk is an AI admin assistant for UK secondary school teachers: parent lett
 - After finishing a step, summarise what changed and why in plain English, so I can explain it in interviews.
 - If a requirement in SPEC.md is unclear or seems wrong, ask rather than guess.
 
+## Working agreement (see ADR-0004, ADR-0005)
+- The project owner takes every decision and names everything. Propose options,
+  trade-offs and a recommendation, then wait for approval. Never introduce a name
+  that has not been approved.
+- Never create, switch or push branches, and never run `git commit`. After each
+  step, give a Conventional Commit message (feat/fix/docs/test/refactor/build/ci/
+  chore); the owner commits.
+- Every step: tests, `make lint` and `make test` green, handbook and changelog
+  updated, plus a plain-English summary for interviews.
+- Branches are `feature/<name>`, one per step; PRs are squash-merged into `main`.
+
 ## Current milestone
 Week 1 — Foundations + F1 (parent letters). See SPEC.md §8.
